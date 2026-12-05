@@ -1071,6 +1071,43 @@ func TestSecurityPolicyTarget(t *testing.T) {
 			wantErrors: []string{"initialMetadata cannot contain the Host header"},
 		},
 		{
+			desc: "GRPC external auth service with pseudo-header in initialMetadata",
+			mutate: func(sp *egv1a1.SecurityPolicy) {
+				sp.Spec = egv1a1.SecurityPolicySpec{
+					ExtAuth: &egv1a1.ExtAuth{
+						GRPC: &egv1a1.GRPCExtAuthService{
+							BackendCluster: egv1a1.BackendCluster{
+								BackendRefs: []egv1a1.BackendRef{
+									{
+										BackendObjectReference: gwapiv1.BackendObjectReference{
+											Name: "grpc-auth-service",
+											Port: new(gwapiv1.PortNumber(15001)),
+										},
+									},
+								},
+							},
+							InitialMetadata: []gwapiv1.HTTPHeader{
+								{Name: "x-tenant", Value: "tenant-a"},
+								{Name: ":authority", Value: "example.com"},
+							},
+						},
+					},
+					PolicyTargetReferences: egv1a1.PolicyTargetReferences{
+						TargetRefs: []gwapiv1.LocalPolicyTargetReferenceWithSectionName{
+							{
+								LocalPolicyTargetReference: gwapiv1.LocalPolicyTargetReference{
+									Group: "gateway.networking.k8s.io",
+									Kind:  "Gateway",
+									Name:  "eg",
+								},
+							},
+						},
+					},
+				}
+			},
+			wantErrors: []string{"spec.extAuth.grpc.initialMetadata[1].name in body should match"},
+		},
+		{
 			desc: "GRPC external auth service with backendRefs to ServiceImport",
 			mutate: func(sp *egv1a1.SecurityPolicy) {
 				sp.Spec = egv1a1.SecurityPolicySpec{
