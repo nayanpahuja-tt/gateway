@@ -2999,6 +2999,7 @@ _Appears in:_
 | `backendRef` | _[BackendObjectReference](https://gateway-api.sigs.k8s.io/reference/api-spec/1.5/spec/#backendobjectreference)_ |  false  |  | BackendRef references a Kubernetes object that represents the<br />backend server to which the authorization request will be sent.<br />Deprecated: Use BackendRefs instead. This field will be removed in v1.11. |
 | `backendRefs` | _[BackendRef](#backendref) array_ |  false  |  | BackendRefs references a Kubernetes object that represents the<br />backend server to which the authorization request will be sent. |
 | `backendSettings` | _[BackendSettings](#backendsettings)_ |  false  |  | BackendSettings holds configuration for managing the connection<br />to the backend. |
+| `initialMetadata` | _[HTTPHeader](#httpheader) array_ |  false  |  | InitialMetadata defines additional gRPC metadata sent with every authorization<br />check request to the gRPC External Authorization service.<br />Envoy [command operators](https://www.envoyproxy.io/docs/envoy/latest/configuration/observability/access_log/usage#command-operators)<br />may be used in the value, which is evaluated per request. For example, "%REQ(authorization)%"<br />copies the client request's Authorization header onto the check request.<br />Client request headers are sent to the gRPC authorization service inside the check request body,<br />so a ConsistentHash load balancer with Headers configured in BackendSettings only sees headers<br />that are set as InitialMetadata. |
 
 
 #### GRPCJSONTranscoder

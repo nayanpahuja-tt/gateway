@@ -166,6 +166,22 @@ type ContextExtension struct {
 type GRPCExtAuthService struct {
 	// Only Service kind is supported for now.
 	BackendCluster `json:",inline"`
+
+	// InitialMetadata defines additional gRPC metadata sent with every authorization
+	// check request to the gRPC External Authorization service.
+	// Envoy [command operators](https://www.envoyproxy.io/docs/envoy/latest/configuration/observability/access_log/usage#command-operators)
+	// may be used in the value, which is evaluated per request. For example, "%REQ(authorization)%"
+	// copies the client request's Authorization header onto the check request.
+	//
+	// Client request headers are sent to the gRPC authorization service inside the check request body,
+	// so a ConsistentHash load balancer with Headers configured in BackendSettings only sees headers
+	// that are set as InitialMetadata.
+	//
+	// +optional
+	// +kubebuilder:validation:MinItems=1
+	// +kubebuilder:validation:MaxItems=32
+	// +kubebuilder:validation:XValidation:rule="self.all(h, h.name.lowerAscii() != 'host')",message="initialMetadata cannot contain the Host header"
+	InitialMetadata []gwapiv1.HTTPHeader `json:"initialMetadata,omitempty"`
 }
 
 // HTTPExtAuthService defines the HTTP External Authorization service

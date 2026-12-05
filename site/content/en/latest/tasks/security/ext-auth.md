@@ -462,6 +462,46 @@ spec:
           port: 9002
 ```
 
+### Sending gRPC Initial Metadata
+
+Use `initialMetadata` to add gRPC metadata to every authorization check request sent to a gRPC
+external authorization service. Values support Envoy [command operators][], which are evaluated per request.
+
+Client request headers are sent to a gRPC external authorization service inside the check request body,
+not as headers of the check request. A `ConsistentHash` load balancer of type `Headers` in `backendSettings`
+only sees headers of the check request, so copy the client header into `initialMetadata` to pin each client
+to the same authorization service instance:
+
+```yaml
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: ext-auth-example
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: myapp
+  extAuth:
+    grpc:
+      backendRefs:
+        - name: grpc-ext-auth
+          port: 9002
+      initialMetadata:
+        - name: authorization
+          value: "%REQ(authorization)%"
+      backendSettings:
+        loadBalancer:
+          type: ConsistentHash
+          consistentHash:
+            type: Headers
+            headers:
+              - name: authorization
+```
+
+The `Host` header cannot be set in `initialMetadata`.
+
 ## Clean-Up
 
 Follow the steps from the [Quickstart](../../quickstart) to uninstall Envoy Gateway and the example manifest.
@@ -483,3 +523,4 @@ Checkout the [Developer Guide](/community/develop) to get involved in the projec
 [SecurityPolicy]: ../../../api/extension_types#securitypolicy
 [Gateway]: https://gateway-api.sigs.k8s.io/reference/api-types/gateway/
 [HTTPRoute]: https://gateway-api.sigs.k8s.io/reference/api-types/httproute/
+[command operators]: https://www.envoyproxy.io/docs/envoy/latest/configuration/observability/access_log/usage#command-operators

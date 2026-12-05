@@ -3362,8 +3362,9 @@ func (t *Translator) buildExtAuth(
 		}
 	} else {
 		extAuth.GRPC = &ir.GRPCExtAuthService{
-			Destination: *rd,
-			Authority:   authority,
+			Destination:     *rd,
+			Authority:       authority,
+			InitialMetadata: grpc.InitialMetadata,
 		}
 	}
 

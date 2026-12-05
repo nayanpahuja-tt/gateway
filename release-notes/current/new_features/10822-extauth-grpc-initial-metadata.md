@@ -1,0 +1,1 @@
+Added `initialMetadata` to gRPC extAuth in SecurityPolicy to send additional gRPC metadata, which supports Envoy command operators, with every authorization check request. This allows ConsistentHash load balancing by client request headers for gRPC extAuth backends.

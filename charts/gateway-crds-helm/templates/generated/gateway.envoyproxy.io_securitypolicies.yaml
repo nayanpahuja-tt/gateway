@@ -2539,6 +2539,57 @@ spec:
                             && self.loadBalancer.type in [''Random'', ''RoundRobin'']))'
                         - message: proxyProtocol cannot be used together with http3
                           rule: '!has(self.http3) || !has(self.proxyProtocol)'
+                      initialMetadata:
+                        description: |-
+                          InitialMetadata defines additional gRPC metadata sent with every authorization
+                          check request to the gRPC External Authorization service.
+                          Envoy [command operators](https://www.envoyproxy.io/docs/envoy/latest/configuration/observability/access_log/usage#command-operators)
+                          may be used in the value, which is evaluated per request. For example, "%REQ(authorization)%"
+                          copies the client request's Authorization header onto the check request.
+
+                          Client request headers are sent to the gRPC authorization service inside the check request body,
+                          so a ConsistentHash load balancer with Headers configured in BackendSettings only sees headers
+                          that are set as InitialMetadata.
+                        items:
+                          description: HTTPHeader represents an HTTP Header name and
+                            value as defined by RFC 7230.
+                          properties:
+                            name:
+                              description: |-
+                                Name is the name of the HTTP Header to be matched. Name matching MUST be
+                                case-insensitive. (See https://tools.ietf.org/html/rfc7230#section-3.2).
+
+                                If multiple entries specify equivalent header names, the first entry with
+                                an equivalent name MUST be considered for a match. Subsequent entries
+                                with an equivalent header name MUST be ignored. Due to the
+                                case-insensitivity of header names, "foo" and "Foo" are considered
+                                equivalent.
+                              maxLength: 256
+                              minLength: 1
+                              pattern: ^[A-Za-z0-9!#$%&'*+\-.^_\x60|~]+$
+                              type: string
+                            value:
+                              description: |-
+                                Value is the value of HTTP Header to be matched.
+                                <gateway:experimental:description>
+                                Must consist of printable US-ASCII characters, optionally separated
+                                by single tabs or spaces. See: https://tools.ietf.org/html/rfc7230#section-3.2
+                                </gateway:experimental:description>
+
+                                <gateway:experimental:validation:Pattern=`^[!-~]+([\t ]?[!-~]+)*$`>
+                              maxLength: 4096
+                              minLength: 1
+                              type: string
+                          required:
+                          - name
+                          - value
+                          type: object
+                        maxItems: 32
+                        minItems: 1
+                        type: array
+                        x-kubernetes-validations:
+                        - message: initialMetadata cannot contain the Host header
+                          rule: self.all(h, h.name.lowerAscii() != 'host')
                     type: object
                     x-kubernetes-validations:
                     - message: backendRef or backendRefs needs to be set
