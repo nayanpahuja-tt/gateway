@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strings"
 
 	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	routev3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
@@ -164,7 +165,8 @@ func extAuthConfig(extAuth *ir.ExtAuth) (*extauthv3.ExtAuthz, error) {
 			TargetSpecifier: &corev3.GrpcService_EnvoyGrpc_{
 				EnvoyGrpc: grpcService(extAuth.GRPC),
 			},
-			Timeout: timeout,
+			Timeout:         timeout,
+			InitialMetadata: grpcHashHeadersInitialMetadata(extAuthGRPCHashHeaders(extAuth.Traffic)),
 		}
 		service.RetryPolicy = rp
 
@@ -242,6 +244,39 @@ func grpcService(grpc *ir.GRPCExtAuthService) *corev3.GrpcService_EnvoyGrpc {
 	}
 }
 
+// gRPC ext_authz carries client headers in the CheckRequest body, while the cluster hash policy
+// only reads headers on the Check call itself.
+func extAuthGRPCHashHeaders(traffic *ir.TrafficFeatures) []string {
+	if traffic == nil || traffic.LoadBalancer == nil || traffic.LoadBalancer.ConsistentHash == nil {
+		return nil
+	}
+
+	var names []string
+	for _, header := range traffic.LoadBalancer.ConsistentHash.Headers {
+		name := strings.ToLower(header.Name)
+		// Envoy passes config validation but asserts at runtime when initial_metadata has pseudo-headers or host.
+		if strings.HasPrefix(name, ":") || name == "host" {
+			continue
+		}
+		names = append(names, name)
+	}
+	return names
+}
+
+func grpcHashHeadersInitialMetadata(names []string) []*corev3.HeaderValue {
+	if len(names) == 0 {
+		return nil
+	}
+	metadata := make([]*corev3.HeaderValue, 0, len(names))
+	for _, name := range names {
+		metadata = append(metadata, &corev3.HeaderValue{
+			Key:   name,
+			Value: fmt.Sprintf("%%REQ(%s)%%", name),
+		})
+	}
+	return metadata
+}
+
 // routeContainsExtAuth returns true if ExtAuth exists for the provided route.
 func routeContainsExtAuth(irRoute *ir.HTTPRoute) bool {
 	if irRoute != nil &&
@@ -275,8 +310,9 @@ func (*extAuth) patchResources(tCtx *types.ResourceVersionTable,
 			}
 		} else {
 			grpc := route.Security.ExtAuth.GRPC
-			if err := createExtServiceXDSCluster(
-				&grpc.Destination, route.Security.ExtAuth.Traffic, tCtx); err != nil {
+			args := extServiceXDSClusterArgs(&grpc.Destination, route.Security.ExtAuth.Traffic)
+			args.stripHeaders = extAuthGRPCHashHeaders(route.Security.ExtAuth.Traffic)
+			if err := addXdsCluster(tCtx, args); err != nil {
 				errs = errors.Join(errs, err)
 			}
 			if err := processClientCertificates(tCtx, grpc.Destination.Settings, nil); err != nil {

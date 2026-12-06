@@ -133,6 +133,10 @@ func hcmContainsFilter(mgr *hcmv3.HttpConnectionManager, filterName string) bool
 }
 
 func createExtServiceXDSCluster(rd *ir.RouteDestination, traffic *ir.TrafficFeatures, tCtx *types.ResourceVersionTable) error {
+	return addXdsCluster(tCtx, extServiceXDSClusterArgs(rd, traffic))
+}
+
+func extServiceXDSClusterArgs(rd *ir.RouteDestination, traffic *ir.TrafficFeatures) *xdsClusterArgs {
 	var (
 		endpointType EndpointType
 		tSocket      *corev3.TransportSocket
@@ -157,7 +161,7 @@ func createExtServiceXDSCluster(rd *ir.RouteDestination, traffic *ir.TrafficFeat
 
 	applyTraffic(args, traffic.ClusterFeatures())
 
-	return addXdsCluster(tCtx, args)
+	return args
 }
 
 // addClusterFromURL adds a cluster to the resource version table from the provided URL.
